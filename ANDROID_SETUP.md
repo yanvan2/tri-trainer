@@ -36,7 +36,15 @@ Since I cannot run Android Studio for you (it requires a GUI), you need to do th
     *   Restart the device.
 3.  Click the Green **Play Button** (▶) to run.
 
-## Updating the App
+### Troubleshooting Emulator Crashes
+If you see **"System UI isn't responding"** or the screen stays black:
+1.  **Do not use API 36 (Beta).** It is unstable.
+2.  **Create a New Device:**
+    *   Open **Device Manager**.
+    *   Click **(+) Create Device**.
+    *   Choose **Pixel 6**.
+    *   **Important:** Click "Next" and select **API 34 ("UpsideDownCake")** or **API 33**. You might need to click the generic "Download" arrow next to it.
+    *   Finish and run on *that* device instead.
 Whenever you change your React code (colors, components, etc.):
 
 1.  **Rebuild React:**
