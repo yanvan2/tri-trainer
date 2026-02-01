@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tri-Trainer (Portable)</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#0f172a',
+                        surface: '#1e293b',
+                        primary: '#3b82f6',
+                        secondary: '#06b6d4',
+                        accent: '#f97316',
+                        text: '#f8fafc',
+                        muted: '#94a3b8',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <!-- React Dependencies -->
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/prop-types/prop-types.min.js"></script>
+
+    <!-- Recharts (UMD) -->
+    <!-- Using unpkg/Recharts.js which is the UMD build -->
+    <script crossorigin src="https://unpkg.com/recharts@2.12.0/umd/Recharts.js"></script>
+
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #error-display {
+            display: none;
+            padding: 20px;
+            color: #ef4444;
+            background: #1e293b;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 9999;
+            border-bottom: 1px solid #ef4444;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="error-display"></div>
+    <div id="root"></div>
+
+    <script>
+        window.onerror = function (message, source, lineno, colno, error) {
+            const display = document.getElementById('error-display');
+            display.style.display = 'block';
+            display.innerHTML += `<div><strong>Error:</strong> ${message} <span style="opacity:0.7">(${source}:${lineno})</span></div>`;
+        };
+
+        // Debug check
+        window.onload = function () {
+            if (!window.React) console.error("React missing");
+            if (!window.Recharts) console.error("Recharts missing");
+        }
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, createContext, useContext } = React;
+
+        // Safe Recharts access
+        const RechartsLib = window.Recharts || {};
+        const { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip: RechartsTooltip, ResponsiveContainer } = RechartsLib;
+
+        // --- ICONS ---
+        const IconWrapper = ({ children, className, onClick, style }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} onClick={onClick} style={style}>
+                {children}
+            </svg>
+        );
+
+        const Icons = {
+            LayoutDashboard: (props) => <IconWrapper {...props}><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></IconWrapper>,
+            Trophy: (props) => <IconWrapper {...props}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></IconWrapper>,
+            Bot: (props) => <IconWrapper {...props}><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></IconWrapper>,
+            Activity: (props) => <IconWrapper {...props}><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></IconWrapper>,
+            Menu: (props) => <IconWrapper {...props}><line x1="4" x2="20" y1="12" y2="12" /><line x1="4" x2="20" y1="6" y2="6" /><line x1="4" x2="20" y1="18" y2="18" /></IconWrapper>,
+            X: (props) => <IconWrapper {...props}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></IconWrapper>,
+            Clock: (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></IconWrapper>,
+            MapPin: (props) => <IconWrapper {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></IconWrapper>,
+            RefreshCw: (props) => <IconWrapper {...props}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></IconWrapper>,
+            Bike: (props) => <IconWrapper {...props}><circle cx="18.5" cy="17.5" r="3.5" /><circle cx="5.5" cy="17.5" r="3.5" /><circle cx="15" cy="5" r="1" /><path d="M12 17.5V14l-3-3 4-3 2 3h2" /></IconWrapper>,
+            Waves: (props) => <IconWrapper {...props}><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /></IconWrapper>,
+            Play: (props) => <IconWrapper {...props}><polygon points="6 3 20 12 6 21 6 3" /></IconWrapper>,
+            Zap: (props) => <IconWrapper {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></IconWrapper>,
+            Goal: (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></IconWrapper>,
+            Flag: (props) => <IconWrapper {...props}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" x2="4" y1="22" y2="15" /></IconWrapper>,
+            Save: (props) => <IconWrapper {...props}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></IconWrapper>,
+            Edit2: (props) => <IconWrapper {...props}><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></IconWrapper>,
+            ChevronDown: (props) => <IconWrapper {...props}><path d="m6 9 6 6 6-6" /></IconWrapper>,
+            Send: (props) => <IconWrapper {...props}><line x1="22" x2="11" y1="2" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></IconWrapper>,
+            Target: (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></IconWrapper>,
+            Heart: (props) => <IconWrapper {...props}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></IconWrapper>,
+            ChevronRight: (props) => <IconWrapper {...props}><path d="m9 18 6-6-6-6" /></IconWrapper>,
+        };
+
+        // --- APP CONTEXT ---
+        const AppContext = createContext();
+
+        function AppProvider({ children }) {
+            const [activities, setActivities] = useState(() => {
+                try {
+                    const saved = localStorage.getItem('tri-trainer-p-activities');
+                    return saved ? JSON.parse(saved) : [];
+                } catch (e) { return []; }
+            });
+
+            const [goals, setGoals] = useState(() => {
+                try {
+                    const saved = localStorage.getItem('tri-trainer-p-goals');
+                    return saved ? JSON.parse(saved) : { weeklyDistance: 0, weeklyTime: 0 };
+                } catch (e) { return { weeklyDistance: 0, weeklyTime: 0 }; }
+            });
+
+            const [goalConfig, setGoalConfig] = useState(() => {
+                try {
+                    const saved = localStorage.getItem('tri-trainer-p-goal-config');
+                    return saved ? JSON.parse(saved) : { discipline: 'triathlon', triMode: 'olympic', goalType: 'maintain' };
+                } catch (e) { return { discipline: 'triathlon', triMode: 'olympic', goalType: 'maintain' }; }
+            });
+
+            useEffect(() => localStorage.setItem('tri-trainer-p-activities', JSON.stringify(activities)), [activities]);
+            useEffect(() => localStorage.setItem('tri-trainer-p-goals', JSON.stringify(goals)), [goals]);
+            useEffect(() => localStorage.setItem('tri-trainer-p-goal-config', JSON.stringify(goalConfig)), [goalConfig]);
+
+            const addActivity = (activity) => {
+                setActivities(prev => [{ id: Date.now().toString(), createdAt: new Date().toISOString(), ...activity }, ...prev]);
+            };
+
+            const deleteActivity = (id) => {
+                setActivities(prev => prev.filter(a => a.id !== id));
+            };
+
+            return (
+                <AppContext.Provider value={{ activities, addActivity, deleteActivity, goals, setGoals, goalConfig, setGoalConfig }}>
+                    {children}
+                </AppContext.Provider>
+            );
+        }
+
+        const useApp = () => useContext(AppContext);
+
+        // --- COMPONENTS ---
+
+        // ProgressRing
+        const ProgressRing = ({ radius = 60, stroke = 10, progress = 0, color = "#3b82f6", icon: Icon }) => {
+            const normalizedRadius = radius - stroke * 2;
+            const circumference = normalizedRadius * 2 * Math.PI;
+            const strokeDashoffset = circumference - (progress / 100) * circumference;
+
+            return (
+                <div className="relative flex items-center justify-center">
+                    <svg height={radius * 2} width={radius * 2} className="rotate-[-90deg] transition-all duration-500">
+                        <circle stroke={color} strokeOpacity={0.2} fill="transparent" strokeWidth={stroke} r={normalizedRadius} cx={radius} cy={radius} />
+                        <circle
+                            stroke={color} fill="transparent" strokeWidth={stroke} strokeDasharray={circumference + " " + circumference}
+                            style={{ strokeDashoffset, transition: 'stroke-dashoffset 1s ease-out' }}
+                            strokeLinecap="round" r={normalizedRadius} cx={radius} cy={radius}
+                        />
+                    </svg>
+                    {Icon && <div className="absolute inset-0 flex items-center justify-center text-text"><Icon className="w-8 h-8" style={{ color }} /></div>}
+                </div>
+            );
+        };
+
+        // Heatmap
+        const Heatmap = ({ current, target, mode }) => {
+            const percentage = Math.min(100, Math.max(0, (current / target) * 100));
+            const getLabel = (mode) => {
+                switch (mode) {
+                    case 'sprint': return 'Sprint Distance';
+                    case 'olympic': return 'Olympic Distance';
+                    case 'half': return '70.3 Half Ironman';
+                    case 'full': return '140.6 Ironman';
+                    default: return 'Weekly Target';
+                }
+            };
+
+            return (
+                <div className="relative w-full h-32 bg-surface/30 backdrop-blur-md rounded-2xl overflow-hidden border border-white/5 shadow-inner group">
+                    <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 via-yellow-500/10 to-green-500/10" />
+                    <div className="absolute top-1/2 left-4 right-4 h-1 bg-white/10 rounded-full">
+                        <div className="h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-1000 ease-out" style={{ width: `${percentage}%` }} />
+                    </div>
+                    <div className="absolute top-1/2 right-4 -translate-y-1/2 flex flex-col items-center gap-1 group-hover:scale-110 transition-transform">
+                        <div className="p-2 bg-secondary/20 rounded-full border border-secondary/50">
+                            <Icons.Flag className="w-5 h-5 text-secondary" style={{ fill: 'rgba(6,182,212,0.2)' }} />
+                        </div>
+                        <span className="text-[10px] text-muted font-medium uppercase tracking-wider">{getLabel(mode)}</span>
+                    </div>
+                    <div className="absolute top-1/2 -translate-y-1/2 transition-all duration-1000 ease-out z-10" style={{ left: `calc(${percentage}% + 16px)` }}>
+                        <div className="relative -translate-x-1/2 flex flex-col items-center gap-1">
+                            <div className="w-8 h-8 rounded-full bg-background border-2 border-primary shadow-[0_0_15px_rgba(59,130,246,0.5)] flex items-center justify-center">
+                                <Icons.Activity className="w-4 h-4 text-primary" />
+                            </div>
+                            <div className="bg-surface/90 backdrop-blur border border-white/10 px-2 py-0.5 rounded-md text-xs font-bold shadow-lg">{Math.round(percentage)}%</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Dashboard
+        const Dashboard = () => {
+            const { activities, addActivity, goals, goalConfig } = useApp();
+            const [stravaStatus, setStravaStatus] = useState('disconnected');
+            const { discipline, triMode } = goalConfig;
+
+            const handleStravaConnect = () => {
+                setStravaStatus('connecting');
+                setTimeout(() => {
+                    const types = ['run', 'bike', 'swim'];
+                    const distances = { run: 5, bike: 20, swim: 1.5 };
+                    for (let i = 0; i < 3; i++) {
+                        addActivity({
+                            type: types[i % 3],
+                            distance: distances[types[i % 3]] + Math.random() * 2,
+                            duration: 45 + Math.random() * 15,
+                            date: new Date(Date.now() - i * 86400000).toISOString().split('T')[0],
+                        });
+                    }
+                    setStravaStatus('connected');
+                }, 2000);
+            };
+
+            const currentDistance = activities.reduce((acc, curr) => acc + (parseFloat(curr.distance) || 0), 0);
+            const totalWorkouts = activities.length;
+            const totalTime = activities.reduce((acc, curr) => acc + (parseFloat(curr.duration) || 0), 0);
+            const getIcon = (type) => {
+                switch (type) {
+                    case 'swim': return Icons.Waves;
+                    case 'bike': return Icons.Bike;
+                    case 'run': return Icons.Play;
+                    default: return Icons.Activity;
+                }
+            };
+            const StatCard = ({ title, value, subtitle, icon: Icon, color }) => (
+                <div className="bg-surface border border-white/5 p-6 rounded-2xl hover:border-primary/20 transition-colors group">
+                    <div className="flex items-start justify-between mb-4">
+                        <div><p className="text-muted text-sm font-medium mb-1">{title}</p><h3 className="text-2xl font-bold text-text">{value}</h3></div>
+                        <div className={`p-3 rounded-xl bg-opacity-10 ${color}`}><Icon className={`w-6 h-6 ${color.replace('bg-', 'text-')}`} /></div>
+                    </div>
+                    {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+                </div>
+            );
+
+            return (
+                <div className="max-w-6xl mx-auto space-y-8 fade-in">
+                    <div><Heatmap current={currentDistance} target={goals.weeklyDistance} mode={discipline === 'triathlon' ? triMode : discipline} /></div>
+                    <div className="flex items-center justify-between">
+                        <div><h1 className="text-3xl font-bold text-text">Welcome back, Athlete</h1><p className="text-muted mt-1">Here's your training summary.</p></div>
+                        <button onClick={stravaStatus === 'disconnected' ? handleStravaConnect : undefined} disabled={stravaStatus !== 'disconnected'} className={`px-5 py-2.5 rounded-xl font-medium flex items-center space-x-2 transition-all border ${stravaStatus === 'connected' ? 'bg-orange-500/10 text-orange-500 border-orange-500/20' : 'bg-[#FC4C02] text-white hover:bg-[#E34402] border-transparent'}`}>
+                            {stravaStatus === 'connecting' ? <Icons.RefreshCw className="w-5 h-5 animate-spin" /> : <Icons.Zap className="w-5 h-5 fill-current" />}
+                            <span>{stravaStatus === 'disconnected' ? 'Connect Strava' : stravaStatus === 'connecting' ? 'Syncing...' : 'Connected'}</span>
+                        </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <StatCard title="Total Workouts" value={totalWorkouts} subtitle="All time activities" icon={Icons.Activity} color="bg-primary" />
+                        <StatCard title="Total Distance" value={`${currentDistance.toFixed(1)} km`} subtitle="Across all disciplines" icon={Icons.MapPin} color="bg-secondary" />
+                        <StatCard title="Active Time" value={`${Math.floor(totalTime / 60)}h ${Math.floor(totalTime % 60)}m`} subtitle="Total training time" icon={Icons.Clock} color="bg-accent" />
+                    </div>
+                    <div className="bg-surface/50 backdrop-blur-sm border border-white/5 rounded-2xl p-6">
+                        <h2 className="text-xl font-bold mb-4">Recent Activity</h2>
+                        {activities.length === 0 ? (
+                            <div className="text-center py-12 border-2 border-dashed border-white/5 rounded-xl"><div className="bg-white/5 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"><Icons.Zap className="w-8 h-8 text-muted" /></div><p className="text-muted text-lg">No activities found.</p></div>
+                        ) : (
+                            <div className="space-y-4">{activities.slice(0, 5).map(activity => {
+                                const Icon = getIcon(activity.type); return (
+                                    <div key={activity.id} className="p-4 bg-background/50 rounded-xl border border-white/5 flex items-center justify-between hover:border-primary/20"><div className="flex items-center space-x-4"><div className="p-3 rounded-lg bg-white/5"><Icon className="w-5 h-5 text-primary" /></div><div><h4 className="font-medium text-text capitalize">{activity.type}</h4><p className="text-sm text-muted">{activity.date}</p></div></div><div className="text-right"><div className="font-bold text-text">{activity.distance.toFixed(1)} km</div><div className="text-sm text-muted">{Math.round(activity.duration)} min</div></div></div>
+                                );
+                            })}</div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Goals
+        const Goals = () => {
+            const { activities, goals, setGoals, goalConfig, setGoalConfig } = useApp();
+            const [isEditing, setIsEditing] = useState(false);
+            const { discipline, triMode, goalType } = goalConfig;
+            const TRI_DISTANCES = { sprint: { swim: 0.75, bike: 20, run: 5 }, olympic: { swim: 1.5, bike: 40, run: 10 }, half: { swim: 1.9, bike: 90, run: 21.1 }, full: { swim: 3.8, bike: 180, run: 42.2 } };
+
+            useEffect(() => {
+                if (discipline === 'triathlon') {
+                    const dists = TRI_DISTANCES[triMode] || TRI_DISTANCES.olympic;
+                    const totalDist = dists.swim + dists.bike + dists.run;
+                    setGoals(prev => ({ ...prev, weeklyDistance: totalDist }));
+                }
+            }, [discipline, triMode]);
+
+            const currentDistance = activities.reduce((acc, curr) => acc + (parseFloat(curr.distance) || 0), 0);
+            const currentTime = activities.reduce((acc, curr) => acc + (parseFloat(curr.duration) || 0), 0);
+            const calculateProgress = (c, t) => (!t ? 0 : Math.min(100, (c / t) * 100));
+            const handleUpdateConfig = (key, value) => { setGoalConfig(prev => ({ ...prev, [key]: value })); };
+
+            return (
+                <div className="max-w-4xl mx-auto pb-20 fade-in">
+                    <div className="mb-8"><Heatmap current={currentDistance} target={goals.weeklyDistance} mode={discipline === 'triathlon' ? triMode : discipline} /></div>
+                    <div className="flex items-center justify-between mb-6"><h1 className="text-2xl font-bold text-text">My Targets</h1><button onClick={() => setIsEditing(!isEditing)} className={`p-2 rounded-xl transition-all ${isEditing ? 'text-primary bg-primary/10' : 'text-muted hover:bg-white/5'}`}>{isEditing ? <Icons.Save className="w-6 h-6" /> : <Icons.Edit2 className="w-6 h-6" />}</button></div>
+                    {isEditing && (
+                        <div className="bg-surface border border-white/5 rounded-2xl p-4 mb-6 space-y-4">
+                            <div><label className="text-sm text-muted mb-1 block">Discipline</label><div className="relative"><select value={discipline} onChange={(e) => handleUpdateConfig('discipline', e.target.value)} className="w-full bg-background border border-white/10 rounded-xl p-3 appearance-none text-text"><option value="triathlon">Triathlon</option><option value="run">Running</option><option value="bike">Cycling</option></select><Icons.ChevronDown className="absolute right-3 top-3.5 w-5 h-5 text-muted pointer-events-none" /></div></div>
+                            {discipline === 'triathlon' && <div><label className="text-sm text-muted mb-1 block">Distance</label><div className="relative"><select value={triMode} onChange={(e) => handleUpdateConfig('triMode', e.target.value)} className="w-full bg-background border border-white/10 rounded-xl p-3 appearance-none text-text"><option value="sprint">Sprint (750m/20km/5km)</option><option value="olympic">Olympic (1.5km/40km/10km)</option><option value="half">Half Ironman (70.3)</option><option value="full">Ironman (140.6)</option></select><Icons.ChevronDown className="absolute right-3 top-3.5 w-5 h-5 text-muted pointer-events-none" /></div></div>}
+                            <div><label className="text-sm text-muted mb-1 block">Goal</label><div className="relative"><select value={goalType} onChange={(e) => handleUpdateConfig('goalType', e.target.value)} className="w-full bg-background border border-white/10 rounded-xl p-3 appearance-none text-text"><option value="maintain">Maintain Fitness</option><option value="improve_time">Improve Time</option><option value="increase_dist">Increase Distance</option></select><Icons.ChevronDown className="absolute right-3 top-3.5 w-5 h-5 text-muted pointer-events-none" /></div></div>
+                        </div>
+                    )}
+                    <div className="grid grid-cols-1 gap-6">
+                        <div className="bg-surface/50 backdrop-blur-md border border-white/5 rounded-3xl p-6 flex items-center justify-between"><div><h3 className="text-lg font-medium text-muted flex items-center gap-2 mb-1"><Icons.MapPin className="w-4 h-4 text-cyan-400" />Distance</h3><div className="text-3xl font-bold text-text">{currentDistance.toFixed(1)} <span className="text-lg text-muted font-normal">/ {goals.weeklyDistance} km</span></div></div><div className="scale-75 origin-right"><ProgressRing radius={60} stroke={8} progress={calculateProgress(currentDistance, goals.weeklyDistance)} color="#06b6d4" /></div></div>
+                        <div className="bg-surface/50 backdrop-blur-md border border-white/5 rounded-3xl p-6 flex items-center justify-between"><div><h3 className="text-lg font-medium text-muted flex items-center gap-2 mb-1"><Icons.Clock className="w-4 h-4 text-orange-400" />Time</h3><div className="text-3xl font-bold text-text">{Math.floor(currentTime / 60)}h <span className="text-lg text-muted font-normal">/ {goals.weeklyTime && Math.floor(goals.weeklyTime / 60)}h</span></div></div><div className="scale-75 origin-right"><ProgressRing radius={60} stroke={8} progress={calculateProgress(currentTime, goals.weeklyTime)} color="#f97316" /></div></div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Coach
+        const Coach = () => {
+            const { activities, goals, goalConfig } = useApp();
+            const [messages, setMessages] = useState([{ role: 'assistant', content: "Hi! I'm your AI Coach. How can I help you?" }]);
+            const [input, setInput] = useState('');
+            const [isTyping, setIsTyping] = useState(false);
+            const messagesEndRef = useRef(null);
+
+            useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), [messages]);
+
+            const recs = [
+                { type: 'run', title: 'Interval Sprints', duration: '45 min', intensity: 'High', desc: '8x400m at race pace with 90s rest.' },
+                { type: 'bike', title: 'Threshold Ladder', duration: '75 min', intensity: 'High', desc: '10-15-20 min intervals at FTP.' },
+                { type: 'swim', title: 'Technique Drills', duration: '45 min', intensity: 'Low', desc: 'Focus on stroke efficiency.' }
+            ];
+
+            const handleSend = (e) => {
+                e.preventDefault();
+                if (!input.trim()) return;
+                const userMsg = { role: 'user', content: input };
+                setMessages(prev => [...prev, userMsg]);
+                setInput('');
+                setIsTyping(true);
+                setTimeout(() => {
+                    setMessages(prev => [...prev, { role: 'assistant', content: "That's a great question. Based on your recent " + goalConfig.discipline + " activity, strictly focusing on consistency is key. Keep pushing!" }]);
+                    setIsTyping(false);
+                }, 1000);
+            };
+
+            return (
+                <div className="max-w-6xl mx-auto h-[calc(100vh-100px)] flex flex-col md:flex-row gap-6 pb-6 fade-in">
+                    <div className="md:w-1/3 flex flex-col gap-6 overflow-y-auto"><div className="bg-surface border border-white/5 rounded-3xl p-6"><h2 className="text-xl font-bold text-blue-400 mb-6">Top 3 For You</h2><div className="space-y-4">{recs.map((rec, idx) => (<div key={idx} className="bg-white/5 p-4 rounded-2xl border border-white/5"><div className="flex justify-between mb-2"><span className="text-xs uppercase font-bold text-blue-400 bg-blue-500/10 px-2 py-1 rounded">{rec.type}</span><span className="text-xs text-muted">{rec.duration}</span></div><h3 className="font-bold">{rec.title}</h3><p className="text-xs text-muted mt-1">{rec.desc}</p></div>))}</div></div></div>
+                    <div className="md:w-2/3 bg-surface border border-white/5 rounded-3xl flex flex-col overflow-hidden relative">
+                        <div className="p-4 border-b border-white/5 flex items-center gap-3 bg-white/5"><div className="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center"><Icons.Bot className="text-white" /></div><div><h3 className="font-bold">Coach AI</h3><p className="text-xs text-green-400">Online</p></div></div>
+                        <div className="flex-1 overflow-y-auto p-4 space-y-4">{messages.map((msg, i) => (<div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[80%] rounded-2xl p-4 text-sm ${msg.role === 'user' ? 'bg-primary text-white' : 'bg-white/10 text-gray-100'}`}>{msg.content}</div></div>))}{isTyping && <div className="text-muted text-xs p-4">Coach is typing...</div>}<div ref={messagesEndRef} /></div>
+                        <div className="p-4 bg-white/5 border-t border-white/5"><form onSubmit={handleSend} className="relative"><input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask your coach..." className="w-full bg-black/20 border border-white/10 rounded-xl py-4 pl-4 pr-12 text-white" /><button type="submit" className="absolute right-2 top-2 p-2 bg-primary rounded-lg text-white"><Icons.Send className="w-4 h-4" /></button></form></div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Performance
+        const Performance = () => {
+            const data = [{ name: 'Jan', vo2: 48, ftp: 210, lthr: 155 }, { name: 'Feb', vo2: 49, ftp: 215, lthr: 156 }, { name: 'Mar', vo2: 51, ftp: 225, lthr: 158 }, { name: 'Apr', vo2: 52, ftp: 230, lthr: 160 }, { name: 'May', vo2: 54, ftp: 245, lthr: 162 }, { name: 'Jun', vo2: 55, ftp: 250, lthr: 164 }];
+
+            // Chart Render Helpers to avoid crashes if Recharts is missing
+            if (!LineChart) {
+                return (
+                    <div className="max-w-6xl mx-auto space-y-8 pb-10 fade-in">
+                        <div className="mb-8"><h1 className="text-3xl font-bold text-text">Performance Analytics</h1></div>
+                        <div className="p-10 text-center border border-red-500/20 bg-red-500/10 rounded-2xl">
+                            <h3 className="text-red-400 font-bold text-lg mb-2">Charts Unavailable Offline</h3>
+                            <p className="text-muted text-sm">The charting library requires an active internet connection to load from CDN.</p>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="max-w-6xl mx-auto space-y-8 pb-10 fade-in">
+                    <div className="mb-8"><h1 className="text-3xl font-bold text-text">Performance Analytics</h1></div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="bg-surface/50 border border-white/5 p-6 rounded-3xl"><h3 className="font-bold mb-4">VO2 Max</h3><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={data}><CartesianGrid stroke="#ffffff10" /><XAxis dataKey="name" /><YAxis /><RechartsTooltip /><Line type="monotone" dataKey="vo2" stroke="#3b82f6" strokeWidth={3} /></LineChart></ResponsiveContainer></div></div>
+                        <div className="bg-surface/50 border border-white/5 p-6 rounded-3xl"><h3 className="font-bold mb-4">FTP</h3><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data}><CartesianGrid stroke="#ffffff10" /><XAxis dataKey="name" /><YAxis /><RechartsTooltip /><Area type="monotone" dataKey="ftp" stroke="#f97316" fill="#f97316" fillOpacity={0.3} /></AreaChart></ResponsiveContainer></div></div>
+                        <div className="md:col-span-2 bg-surface/50 border border-white/5 p-6 rounded-3xl"><h3 className="font-bold mb-4">Lactate Threshold HR</h3><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={data}><CartesianGrid stroke="#ffffff10" /><XAxis dataKey="name" /><YAxis /><RechartsTooltip /><Line type="stepAfter" dataKey="lthr" stroke="#ef4444" strokeWidth={3} /></LineChart></ResponsiveContainer></div></div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Layout & App
+        const Layout = ({ children, currentView, onNavigate }) => {
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+            const navItems = [
+                { id: 'dashboard', label: 'Dashboard', icon: Icons.LayoutDashboard },
+                { id: 'goals', label: 'Goals', icon: Icons.Trophy },
+                { id: 'coach', label: 'AI Coach', icon: Icons.Bot },
+                { id: 'performance', label: 'Performance', icon: Icons.Activity },
+            ];
+
+            return (
+                <div className="flex h-screen bg-background text-text overflow-hidden">
+                    <aside className="hidden md:flex w-64 flex-col bg-surface/50 backdrop-blur-md border-r border-white/5 h-full">
+                        <div className="p-6 flex items-center space-x-3"><div className="p-2 bg-primary/20 rounded-lg"><Icons.Activity className="w-6 h-6 text-primary" /></div><span className="text-xl font-bold text-white">Tri-Trainer</span></div>
+                        <nav className="flex-1 px-4 py-6 space-y-2">{navItems.map(item => (<button key={item.id} onClick={() => onNavigate(item.id)} className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all ${currentView === item.id ? "bg-primary/10 text-primary" : "text-muted hover:bg-white/5 hover:text-text"}`}><item.icon className="w-5 h-5" /><span className="font-medium">{item.label}</span></button>))}</nav>
+                    </aside>
+                    <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+                        <header className="md:hidden flex items-center justify-between p-4 bg-surface/80 backdrop-blur-md border-b border-white/5 z-20"><div className="flex items-center space-x-2"><Icons.Activity className="w-6 h-6 text-primary" /><span className="font-bold text-lg">Tri-Trainer</span></div><button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 text-muted">{isMobileMenuOpen ? <Icons.X /> : <Icons.Menu />}</button></header>
+                        {isMobileMenuOpen && (<div className="md:hidden absolute inset-0 bg-background/95 z-10 p-4 pt-20"><nav className="space-y-2">{navItems.map(item => (<button key={item.id} onClick={() => { onNavigate(item.id); setIsMobileMenuOpen(false); }} className={`w-full flex items-center space-x-3 px-4 py-4 rounded-xl ${currentView === item.id ? "bg-primary/10 text-primary" : "text-text hover:bg-white/5"}`}><item.icon className="w-6 h-6" /><span className="text-lg font-medium">{item.label}</span></button>))}</nav></div>)}
+                        <div className="flex-1 overflow-y-auto p-4 md:p-8">{children}</div>
+                    </main>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [currentView, setCurrentView] = useState('dashboard');
+            return (
+                <AppProvider>
+                    <Layout currentView={currentView} onNavigate={setCurrentView}>
+                        {currentView === 'dashboard' && <Dashboard />}
+                        {currentView === 'goals' && <Goals />}
+                        {currentView === 'coach' && <Coach />}
+                        {currentView === 'performance' && <Performance />}
+                    </Layout>
+                </AppProvider>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

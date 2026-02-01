@@ -1,0 +1,20 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="512" height="512" rx="120" fill="black"/>
+<g filter="url(#filter0_f_1_2)">
+<circle cx="256" cy="256" r="150" stroke="#39FF14" stroke-opacity="0.2" stroke-width="4"/>
+</g>
+<path d="M166 226C166 176.294 206.294 136 256 136V136V176C211.817 176 176 211.817 176 256V256" stroke="#39FF14" stroke-width="32" stroke-linecap="round"/>
+<path d="M346 286C346 335.706 305.706 376 256 376V376V336C300.183 336 336 300.183 336 256V256" stroke="#00FFFF" stroke-width="32" stroke-linecap="round"/>
+<path d="M256 136L340 220" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/>
+<path d="M256 376L172 292" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/>
+<circle cx="256" cy="256" r="60" fill="#111111" stroke="#FF00FF" stroke-width="8"/>
+<path d="M256 226V286" stroke="#39FF14" stroke-width="8" stroke-linecap="round"/>
+<path d="M226 256H286" stroke="#00FFFF" stroke-width="8" stroke-linecap="round"/>
+<defs>
+<filter id="filter0_f_1_2" x="102" y="102" width="308" height="308" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="2" result="effect1_foregroundBlur_1_2"/>
+</filter>
+</defs>
+</svg>
