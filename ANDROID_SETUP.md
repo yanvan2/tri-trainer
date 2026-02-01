@@ -37,6 +37,14 @@ Since I cannot run Android Studio for you (it requires a GUI), you need to do th
 3.  Click the Green **Play Button** (▶) to run.
 
 ### Troubleshooting Emulator Crashes
+**Error: `Can't find service: package` OR `StorageManager...null`**
+*   **Cause:** The Emulator has crashed internally. This is common with **API 36**.
+*   **Fix:**
+    1.  Open **Device Manager**.
+    2.  **Right-Click** your device -> **"Wipe Data"**.
+    3.  If that doesn't work, **Delete** it and create a **Pixel 6 with API 34**.
+    4.  Run again.
+
 If you see **"System UI isn't responding"** or the screen stays black:
 1.  **Do not use API 36 (Beta).** It is unstable.
 2.  **Create a New Device:**
