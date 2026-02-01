@@ -57,7 +57,8 @@ app.get('/auth/strava/callback', async (req, res) => {
 
         // Redirect back to frontend
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-        res.redirect(`${frontendUrl}/dashboard?token=${access_token}`);
+        // Force subpath because app lives at /tri-trainer
+        res.redirect(`${frontendUrl}/tri-trainer/dashboard?token=${access_token}`);
 
     } catch (error) {
         console.error('Auth Error:', error.response?.data || error.message);

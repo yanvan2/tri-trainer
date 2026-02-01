@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { MessageSquare, Send, Zap, User, Bot, Dumbbell, Calendar, Clock, ChevronRight, Activity, Play, CheckCircle } from 'lucide-react';
+import { API_BASE_URL } from '../config';
+import { MessageSquare, Send, Zap, User, Bot, Sparkles, Activity } from 'lucide-react';
 
 export default function Coach() {
     const { activities, goals, goalConfig } = useApp();
@@ -43,7 +44,7 @@ export default function Coach() {
 
         try {
             // Call Backend API
-            const response = await fetch('/api/chat', {
+            const response = await fetch(`${API_BASE_URL}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

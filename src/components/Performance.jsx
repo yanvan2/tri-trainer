@@ -1,6 +1,7 @@
 import React from 'react';
 import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
-import { Activity, Zap, TrendingUp, Trophy, ArrowRight, Target } from 'lucide-react';
+import { API_BASE_URL } from '../config';
+import { TrendingUp, Target, Zap, Trophy, ArrowUp, ArrowDown } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 /* Mock Data for Power Curve */
@@ -53,7 +54,7 @@ export default function Performance() {
                 profile: JSON.parse(localStorage.getItem('user_profile') || '{}')
             };
 
-            const response = await fetch('/api/chat', {
+            const response = await fetch(`${API_BASE_URL} /api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Activity, Zap, Wind, TrendingUp, AlertCircle, ChevronRight, Play } from 'lucide-react';
+import { API_BASE_URL } from '../config';
+import { RefreshCw, TrendingUp, Activity, Zap, CheckCircle, AlertCircle, Clock } from 'lucide-react';
 import { ProgressRing } from './ProgressRing';
 import { motion } from 'framer-motion';
 
@@ -61,7 +62,7 @@ export default function Dashboard() {
         const hours = Math.floor(totalSeconds / 3600);
         const mins = Math.floor((totalSeconds % 3600) / 60);
 
-        setWeeklyVolume(`${hours}h ${mins}m`);
+        setWeeklyVolume(`${hours}h ${mins} m`);
         setWeeklyCount(recent.length);
     }, [activities]);
 
@@ -166,7 +167,7 @@ export default function Dashboard() {
                 </h3>
                 <div className="grid grid-cols-2 gap-4">
                     <button
-                        onClick={() => window.location.href = 'http://localhost:3000/auth/strava/login'}
+                        onClick={() => window.location.href = `${API_BASE_URL}/auth/strava/login`}
                         className="bg-[#FC4C02]/10 hover:bg-[#FC4C02]/20 border border-[#FC4C02]/20 p-4 rounded-xl flex flex-col items-center gap-2 transition-colors"
                     >
                         <img src="https://svgs.svgcdn.com/simple-icons/strava.svg" className="w-6 h-6 invert" alt="Strava" />
@@ -179,7 +180,7 @@ export default function Dashboard() {
                                 alert("Syncing Garmin Data (Activities + Wellness)...");
 
                                 // 1. Activities
-                                const resAct = await fetch('http://localhost:3000/api/garmin/activities');
+                                const resAct = await fetch(`${API_BASE_URL}/api/garmin/activities`);
                                 if (resAct.ok) {
                                     const acts = await resAct.json();
                                     localStorage.setItem('garmin_activities', JSON.stringify(acts));
@@ -203,7 +204,7 @@ export default function Dashboard() {
                                 }
 
                                 // 2. Wellness Stats
-                                const resStats = await fetch('http://localhost:3000/api/garmin/stats');
+                                const resStats = await fetch(`${API_BASE_URL}/api/garmin/stats`);
                                 if (resStats.ok) {
                                     const stats = await resStats.json();
                                     console.log("Garmin Stats:", stats);
@@ -265,7 +266,7 @@ export default function Dashboard() {
                                     const s = JSON.parse(localStorage.getItem('garmin_stats'));
                                     if (s?.sleepSeconds) {
                                         const h = Math.floor(s.sleepSeconds / 3600);
-                                        return `${h}h`;
+                                        return `${h} h`;
                                     }
                                     return '--';
                                 } catch { return '--'; }
@@ -275,7 +276,7 @@ export default function Dashboard() {
                             {(() => {
                                 try {
                                     const s = JSON.parse(localStorage.getItem('garmin_stats'));
-                                    return s?.sleepScore ? `Score: ${s.sleepScore}` : 'No Score';
+                                    return s?.sleepScore ? `Score: ${s.sleepScore} ` : 'No Score';
                                 } catch { return 'No Data'; }
                             })()}
                         </div>

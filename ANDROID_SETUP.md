@@ -27,9 +27,14 @@ Since I cannot run Android Studio for you (it requires a GUI), you need to do th
 5.  Click the Green **Play Button** (▶).
 
 ### 4. Run on Emulator
-1.  If you don't have a phone, open the **Device Manager** in Android Studio.
-2.  Create a Virtual Device (e.g., Pixel 6).
-3.  Select it and click **Play** (▶).
+1.  **Open Device Manager:**
+    *   Look for the **Phone Icon** on the far right sidebar.
+    *   OR go to `Tools` -> `Device Manager` in the top menu.
+2.  **Wipe Data (If stuck):**
+    *   Click the **3-dots menu** (⋮) next to your device.
+    *   Select **"Wipe Data"**.
+    *   Restart the device.
+3.  Click the Green **Play Button** (▶) to run.
 
 ## Updating the App
 Whenever you change your React code (colors, components, etc.):

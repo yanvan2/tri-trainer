@@ -7,6 +7,7 @@
     "dev": "vite",
     "share": "vite --host",
     "build": "vite build",
+    "build:mobile": "vite build --mode mobile",
     "lint": "eslint .",
     "preview": "vite preview"
   },
