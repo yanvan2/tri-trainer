@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { API_BASE_URL } from '../config';
-import { X, Calendar as CalendarIcon, Clock, TrendingUp, Zap, Heart, MapPin } from 'lucide-react';
+import { X, Calendar as CalendarIcon, Clock, TrendingUp, Zap, Heart, MapPin, Play } from 'lucide-react';
 
 // Helper to get week start date
 const getWeekStart = (d) => {

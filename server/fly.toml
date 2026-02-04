@@ -11,11 +11,9 @@ primary_region = 'fra'
 [http_service]
   internal_port = 3000
   force_https = true
-  # CHANGED: 'stop' allows the app to sleep when no one is using it
-  auto_stop_machines = 'stop'
   auto_start_machines = true
   # CHANGED: 0 allows the app to scale to zero (no cost when idle)
-  min_machines_running = 0
+  min_machines_running = 1
   processes = ['app']
 
 [[vm]]

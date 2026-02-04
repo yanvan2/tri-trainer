@@ -151,7 +151,9 @@ export default function RecentWorkouts() {
 
     // Helper to format date
     const formatDate = (dateString) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
+        // Fix for Safari/Android WebView which dislikes "YYYY-MM-DD HH:MM:SS"
+        const safeDate = dateString.replace(' ', 'T');
+        return new Date(safeDate).toLocaleDateString('en-US', {
             weekday: 'short',
             month: 'short',
             day: 'numeric'

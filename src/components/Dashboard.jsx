@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { API_BASE_URL } from '../config';
-import { RefreshCw, TrendingUp, Activity, Zap, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { RefreshCw, TrendingUp, Activity, Zap, CheckCircle, AlertCircle, Clock, Play } from 'lucide-react';
 import { ProgressRing } from './ProgressRing';
 import { motion } from 'framer-motion';
 
