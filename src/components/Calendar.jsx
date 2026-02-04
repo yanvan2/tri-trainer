@@ -259,7 +259,9 @@ Make the workouts progressive and appropriate for 70.3 triathlon training.`,
 
     // Group activities by date
     const activitiesByDate = activities.reduce((acc, act) => {
-        const dateKey = new Date(act.start_date).toDateString();
+        // Fix for Safari/Android WebView which dislikes "YYYY-MM-DD HH:MM:SS"
+        const safeDateStr = act.start_date.replace(' ', 'T');
+        const dateKey = new Date(safeDateStr).toDateString();
         if (!acc[dateKey]) acc[dateKey] = [];
         acc[dateKey].push(act);
         return acc;

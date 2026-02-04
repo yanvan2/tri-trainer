@@ -3,11 +3,13 @@ import { useApp } from '../context/AppContext';
 import { API_BASE_URL } from '../config';
 import { RefreshCw, TrendingUp, Activity, Zap, CheckCircle, AlertCircle, Clock, Play } from 'lucide-react';
 import { ProgressRing } from './ProgressRing';
+import GarminLoginModal from './GarminLoginModal';
 import { motion } from 'framer-motion';
 
 export default function Dashboard() {
     const { activities, setActivities } = useApp();
     const [profile, setProfile] = useState(null);
+    const [showGarminModal, setShowGarminModal] = useState(false);
 
     // Load User Profile
     useEffect(() => {
@@ -174,50 +176,9 @@ export default function Dashboard() {
                         <span className="text-xs font-bold text-[#FC4C02]">Connect Strava</span>
                     </button>
 
+                    {/* Garmin Button - Opens Modal */}
                     <button
-                        onClick={async () => {
-                            try {
-                                alert("Syncing Garmin Data (Activities + Wellness)...");
-
-                                // 1. Activities
-                                const resAct = await fetch(`${API_BASE_URL}/api/garmin/activities`);
-                                if (resAct.ok) {
-                                    const acts = await resAct.json();
-                                    localStorage.setItem('garmin_activities', JSON.stringify(acts));
-
-                                    // MERGE to AppContext so Volume works
-                                    const newActs = acts.map(a => ({
-                                        id: String(a.activityId),
-                                        name: a.activityName,
-                                        type: (a.activityType.typeKey || 'workout').replace('running', 'Run').replace('cycling', 'Ride'),
-                                        start_date: a.startTimeLocal,
-                                        moving_time: a.duration,
-                                        distance: a.distance,
-                                        source: 'garmin'
-                                    }));
-
-                                    setActivities(prev => {
-                                        const existingIds = new Set(prev.map(p => p.id));
-                                        const uniqueNew = newActs.filter(a => !existingIds.has(a.id));
-                                        return [...uniqueNew, ...prev].sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
-                                    });
-                                }
-
-                                // 2. Wellness Stats
-                                const resStats = await fetch(`${API_BASE_URL}/api/garmin/stats`);
-                                if (resStats.ok) {
-                                    const stats = await resStats.json();
-                                    console.log("Garmin Stats:", stats);
-                                    localStorage.setItem('garmin_stats', JSON.stringify(stats));
-                                }
-
-                                alert(`Sync Complete! Reloading...`);
-                                window.location.reload();
-                            } catch (e) {
-                                console.error(e);
-                                alert('Garmin Sync Failed. Check server logs.');
-                            }
-                        }}
+                        onClick={() => setShowGarminModal(true)}
                         className="bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 p-4 rounded-xl flex flex-col items-center gap-2 transition-colors"
                     >
                         <Activity className="w-6 h-6 text-blue-500" />
@@ -226,8 +187,37 @@ export default function Dashboard() {
                 </div>
             </section>
 
-            {/* Quick Metrics Strip */}
-            <section className="px-4">
+            {/* Modals */}
+            <GarminLoginModal
+                isOpen={showGarminModal}
+                onClose={() => setShowGarminModal(false)}
+                onSyncComplete={(newActs) => {
+                    // MERGE to AppContext so Volume works
+                    const acts = newActs.map(a => ({
+                        id: String(a.activityId),
+                        name: a.activityName,
+                        type: (a.activityType.typeKey || 'workout').replace('running', 'Run').replace('cycling', 'Ride'),
+                        start_date: a.startTimeLocal,
+                        moving_time: a.duration,
+                        distance: a.distance,
+                        source: 'garmin'
+                    }));
+
+                    setActivities(prev => {
+                        const existingIds = new Set(prev.map(p => p.id));
+                        const uniqueNew = acts.filter(a => !existingIds.has(a.id));
+                        return [...uniqueNew, ...prev].sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
+                    });
+
+                    // Reload to update Readiness ring
+                    window.location.reload();
+                }}
+            />
+        </div>
+            </section >
+
+        {/* Quick Metrics Strip */ }
+        < section className = "px-4" >
                 <h3 className="text-xs font-bold text-muted uppercase tracking-widest mb-3">
                     At a Glance
                 </h3>
@@ -282,7 +272,7 @@ export default function Dashboard() {
                         </div>
                     </div>
                 </div>
-            </section>
-        </div>
+            </section >
+        </div >
     );
 }
