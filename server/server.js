@@ -3,11 +3,12 @@ const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
 const OpenAI = require('openai');
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+// const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { GarminConnect } = require('garmin-connect');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434';
 
 // Initialize Gemini - REMOVED for Local Llama 3
 // const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
@@ -20,7 +21,9 @@ app.use(express.json());
 // 1. Initiate Strava Login
 app.get('/auth/strava/login', (req, res) => {
     const scope = 'read,activity:read_all';
-    const redirect_uri = process.env.STRAVA_REDIRECT_URI || 'http://localhost:3000/auth/strava/callback';
+    // Use public domain if available, otherwise localhost
+    const baseUrl = process.env.PUBLIC_URL || 'http://localhost:3000';
+    const redirect_uri = `${baseUrl}/auth/strava/callback`;
 
     // Construct Strava's OAuth URL
     const stravaAuthUrl = `https://www.strava.com/oauth/authorize?client_id=${process.env.STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${redirect_uri}&approval_prompt=force&scope=${scope}`;
@@ -52,8 +55,10 @@ app.get('/auth/strava/callback', async (req, res) => {
         console.log('Athlete:', athlete.firstname);
         console.log('Access Token:', access_token);
 
-        // Redirect back to frontend (localhost:5173) with token in query param (simplified flow)
-        res.redirect(`http://localhost:5173/dashboard?token=${access_token}`);
+        // Redirect back to frontend
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        // Force subpath because app lives at /tri-trainer
+        res.redirect(`${frontendUrl}/tri-trainer/dashboard?token=${access_token}`);
 
     } catch (error) {
         console.error('Auth Error:', error.response?.data || error.message);
@@ -110,8 +115,8 @@ app.post('/api/chat', async (req, res) => {
         `;
 
         // Call Ollama Local API
-        const response = await axios.post('http://localhost:11434/api/chat', {
-            model: "llama3",
+        const response = await axios.post(`${OLLAMA_URL}/api/chat`, {
+            model: "llama3.2:1b",
             messages: [
                 { role: "system", content: systemPrompt },
                 { role: "user", content: `User Message: ${message}` }
@@ -147,41 +152,44 @@ app.post('/api/chat', async (req, res) => {
 });
 
 // 4.5 Garmin Activities
-let cachedGC = null;
+const garminSessions = new Map(); // Simple in-memory session cache: "email" -> GCClient
 
-async function getGarminClient() {
-    if (cachedGC) return cachedGC;
+async function getGarminClient(email, password) {
+    if (!email || !password) {
+        throw new Error('Missing Garmin Credentials');
+    }
 
-    const { GARMIN_EMAIL, GARMIN_PASSWORD } = process.env;
-    if (!GARMIN_EMAIL || !GARMIN_PASSWORD) {
-        throw new Error('Server missing Garmin credentials');
+    // Check cache first
+    if (garminSessions.has(email)) {
+        return garminSessions.get(email);
     }
 
     const GC = new GarminConnect({
-        username: GARMIN_EMAIL,
-        password: GARMIN_PASSWORD
+        username: email,
+        password: password
     });
 
-    // Login only once
-    console.log("Authenticating with Garmin...");
+    // Login
+    console.log(`Authenticating Garmin user: ${email}...`);
     await GC.login();
     console.log("Garmin Auth Success. Caching session.");
 
-    cachedGC = GC;
-    return cachedGC;
+    garminSessions.set(email, GC);
+    return GC;
 }
 
 app.get('/api/garmin/activities', async (req, res) => {
+    const email = req.headers['x-garmin-email'];
+    const password = req.headers['x-garmin-password'];
+
     try {
-        const GC = await getGarminClient();
+        const GC = await getGarminClient(email, password);
         const activities = await GC.getActivities(0, 10);
         res.json(activities);
     } catch (error) {
         console.error('Garmin API Error:', error.message);
-        // If authentication failed or session expired, clear cache to retry next time
         if (error.statusCode === 401 || error.statusCode === 403) {
-            console.log("Session expired. Resetting client.");
-            cachedGC = null;
+            garminSessions.delete(email); // Clear bad session
         }
         res.status(500).json({ error: 'Failed to fetch Garmin activities', details: error.message });
     }
@@ -189,20 +197,17 @@ app.get('/api/garmin/activities', async (req, res) => {
 
 // 4.6 Garmin Wellness (HR, Sleep, HRV)
 app.get('/api/garmin/stats', async (req, res) => {
+    const email = req.headers['x-garmin-email'];
+    const password = req.headers['x-garmin-password'];
+
     try {
-        const GC = await getGarminClient();
+        const GC = await getGarminClient(email, password);
 
         const today = new Date();
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);
 
-        console.log(`Fetching stats (Primary: ${today.toLocaleDateString()})...`);
-
-        // We found via forensic analysis that getSleepData() contains ALL the metrics we need:
-        // - RHR: sleepData.restingHeartRate
-        // - HRV: sleepData.avgOvernightHrv
-        // - Sleep Score: sleepData.dailySleepDTO.sleepScores.overall.value
-        // - Duration: sleepData.dailySleepDTO.sleepTimeSeconds
+        console.log(`Fetching stats for ${email} (Primary: ${today.toLocaleDateString()})...`);
 
         // Helper to extract stats from a sleep object
         const extractStats = (data) => {
@@ -219,11 +224,14 @@ app.get('/api/garmin/stats', async (req, res) => {
         let sleepData = null;
         try {
             sleepData = await GC.getSleepData(today);
-        } catch (e) { console.warn("Today's Sleep Fetch failed"); }
+        } catch (e) {
+            // Often fails if no sync yet, ignore
+            console.log("No sleep data for today yet.");
+        }
 
         let stats = extractStats(sleepData);
 
-        // 2. Fallback to Yesterday if incomplete (e.g. no sleep score yet)
+        // 2. Fallback to Yesterday
         if (!stats || !stats.sleepScore) {
             console.log("Today's data incomplete. Fetching yesterday...");
             try {
@@ -253,6 +261,28 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'Server is running', service: 'Tri-Trainer Backend' });
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+// --- SERVE FRONTEND (Production) ---
+const path = require('path');
+
+// 1. Serve ALL static files from 'public'
+// Structure:
+// - public/index.html (Landing Page)
+// - public/tri-trainer/index.html (React App)
+app.use(express.static(path.join(__dirname, 'public')));
+
+// 2. Handle React SPA requests for /tri-trainer subpath
+app.get('/tri-trainer/*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'tri-trainer', 'index.html'));
+});
+
+// 3. Privacy Policy Route
+app.get('/privacy', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'privacy.html'));
+});
+
+// 3. Fallback for root (if static index.html is missing, strictly optional)
+// app.get('/', ...); // Not needed, express.static handles index.html
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
 });

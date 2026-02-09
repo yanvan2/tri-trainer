@@ -12,7 +12,9 @@ export default function Onboarding({ onComplete, initialData }) {
         height: initialData?.height || '',
         experience: initialData?.experience || 'beginner',
         goal: initialData?.goal || '70.3',
-        weeklyHours: initialData?.weeklyHours || 8
+        weeklyHours: initialData?.weeklyHours || 8,
+        garminEmail: initialData?.garminEmail || '',
+        garminPassword: initialData?.garminPassword || ''
     });
 
     const updateData = (field, value) => {
@@ -120,6 +122,38 @@ export default function Onboarding({ onComplete, initialData }) {
         </div>
     );
 
+    const GarminAuthStep = () => (
+        <div className="space-y-8">
+            <h2 className="text-3xl font-black italic text-white tracking-tighter text-center max-w-lg mx-auto">SYNC GARMIN CONNECT</h2>
+            <p className="text-muted text-center max-w-sm mx-auto">
+                Connect your account to sync workouts and health metrics automatically.
+                <br /><span className="text-xs text-red-400">Credentials are stored locally on your device.</span>
+            </p>
+            <div className="space-y-4 max-w-md mx-auto">
+                <div className="bg-surface border border-white/10 rounded-2xl p-4">
+                    <label className="text-xs font-bold text-muted uppercase">Garmin Email</label>
+                    <input
+                        type="email"
+                        value={formData.garminEmail}
+                        onChange={(e) => updateData('garminEmail', e.target.value)}
+                        className="w-full bg-transparent text-xl font-bold text-white focus:outline-none mt-2"
+                        placeholder="athlete@example.com"
+                    />
+                </div>
+                <div className="bg-surface border border-white/10 rounded-2xl p-4">
+                    <label className="text-xs font-bold text-muted uppercase">Garmin Password</label>
+                    <input
+                        type="password"
+                        value={formData.garminPassword}
+                        onChange={(e) => updateData('garminPassword', e.target.value)}
+                        className="w-full bg-transparent text-xl font-bold text-white focus:outline-none mt-2"
+                        placeholder="••••••••"
+                    />
+                </div>
+            </div>
+        </div>
+    );
+
     const ExperienceStep = () => (
         <div className="space-y-8">
             <h2 className="text-3xl font-black italic text-white tracking-tighter text-center">TRIATHLON EXPERIENCE</h2>
@@ -178,7 +212,7 @@ export default function Onboarding({ onComplete, initialData }) {
         </div>
     );
 
-    const steps = [WelcomeStep, BiometricsStep, ExperienceStep, GoalStep];
+    const steps = [WelcomeStep, BiometricsStep, GarminAuthStep, ExperienceStep, GoalStep];
 
     return (
         <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">

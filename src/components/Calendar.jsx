@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Play, X, Calendar as CalendarIcon, Clock, TrendingUp, Zap, Heart, MapPin } from 'lucide-react';
+import { API_BASE_URL } from '../config';
+import { X, Calendar as CalendarIcon, Clock, TrendingUp, Zap, Heart, MapPin, Play } from 'lucide-react';
 
 // Helper to get week start date
 const getWeekStart = (d) => {
@@ -17,7 +18,7 @@ function WorkoutDetailModal({ activity, onClose }) {
     const formatTime = (seconds) => {
         const h = Math.floor(seconds / 3600);
         const m = Math.floor((seconds % 3600) / 60);
-        return h > 0 ? `${h}h ${m}m` : `${m}m`;
+        return h > 0 ? `${h}h ${m} m` : `${m} m`;
     };
 
     const formatPaceOrSpeed = (distance, time, type) => {
@@ -215,7 +216,7 @@ export default function Calendar() {
     const generatePlan = async () => {
         setGenerating(true);
         try {
-            const response = await fetch('/api/chat', {
+            const response = await fetch(`${API_BASE_URL}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -258,7 +259,9 @@ Make the workouts progressive and appropriate for 70.3 triathlon training.`,
 
     // Group activities by date
     const activitiesByDate = activities.reduce((acc, act) => {
-        const dateKey = new Date(act.start_date).toDateString();
+        // Fix for Safari/Android WebView which dislikes "YYYY-MM-DD HH:MM:SS"
+        const safeDateStr = act.start_date.replace(' ', 'T');
+        const dateKey = new Date(safeDateStr).toDateString();
         if (!acc[dateKey]) acc[dateKey] = [];
         acc[dateKey].push(act);
         return acc;
