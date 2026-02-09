@@ -1,0 +1,20 @@
+# How to Move Tri-Trainer to Another Computer
+
+1.  **Locate the Folder**
+    The entire project is located here:
+    `C:\Users\Ori\.gemini\antigravity\scratch\tri-trainer`
+
+2.  **Copy the Folder**
+    - Copy the `tri-trainer` folder to a USB drive or upload it to Google Drive/Dropbox.
+    - **Note:** You can skip the `node_modules` folder to make the file size much smaller. It will be re-created in step 4.
+
+3.  **On the New Computer**
+    - Paste the `tri-trainer` folder where you want it.
+    - Ensure you have **Node.js** installed (Search "Download Node.js" if you don't).
+
+4.  **Setup**
+    - Open a terminal (Command Prompt or PowerShell) inside the `tri-trainer` folder.
+    - Run `npm install` (this re-downloads the `node_modules`).
+
+5.  **Run**
+    - Run `npm run dev` to start the app!
