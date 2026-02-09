@@ -213,11 +213,10 @@ export default function Dashboard() {
                     window.location.reload();
                 }}
             />
-        </div>
-            </section >
 
-        {/* Quick Metrics Strip */ }
-        < section className = "px-4" >
+
+            {/* Quick Metrics Strip */}
+            <section className="px-4">
                 <h3 className="text-xs font-bold text-muted uppercase tracking-widest mb-3">
                     At a Glance
                 </h3>
