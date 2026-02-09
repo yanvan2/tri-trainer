@@ -39,7 +39,7 @@ export default function GarminLoginModal({ isOpen, onClose, onSyncComplete }) {
 
             // 2. Sync Stats
             setStatus('syncing');
-            const resStats = await fetch(`${API_BASE_URL}/api/garmin/stats`, {
+            const resStats = await fetch(`${API_BASE_URL}/api/garmin/stats/today`, {
                 headers: {
                     'x-garmin-email': email,
                     'x-garmin-password': password

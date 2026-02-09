@@ -28,20 +28,34 @@ export default function RecentWorkouts() {
             if (garminData) {
                 try {
                     const parsed = JSON.parse(garminData);
-                    const mappedGarmin = parsed.map(a => ({
-                        id: `garmin-${a.activityId}`,
-                        name: a.activityName,
-                        type: a.activityType.typeKey === 'running' ? 'Run' :
-                            a.activityType.typeKey === 'cycling' ? 'Ride' :
-                                a.activityType.typeKey === 'swimming' ? 'Swim' : 'Other',
-                        start_date: a.startTimeLocal,
-                        moving_time: a.duration,
-                        distance: a.distance,
-                        total_elevation_gain: a.elevationGain || 0,
-                        source: 'Garmin',
-                        max_watts: a.maxPower || 0,
-                        suffer_score: 0
-                    }));
+                    const mappedGarmin = parsed.map(a => {
+                        // Normalize activity type
+                        let type = 'Other';
+                        const typeKey = a.activityType.typeKey || '';
+
+                        if (typeKey.includes('running')) {
+                            type = 'Run';
+                        } else if (typeKey.includes('cycling') || typeKey.includes('virtual_ride') || typeKey.includes('indoor_cycling')) {
+                            type = 'Ride';
+                        } else if (typeKey.includes('swimming')) {
+                            type = 'Swim';
+                        } else if (typeKey.includes('strength') || typeKey.includes('training')) {
+                            type = 'Strength';
+                        }
+
+                        return {
+                            id: `garmin-${a.activityId}`,
+                            name: a.activityName,
+                            type: type,
+                            start_date: a.startTimeLocal,
+                            moving_time: a.duration,
+                            distance: a.distance,
+                            total_elevation_gain: a.elevationGain || 0,
+                            source: 'Garmin',
+                            max_watts: a.maxPower || 0,
+                            suffer_score: 0
+                        };
+                    });
                     allActivities = [...allActivities, ...mappedGarmin];
                 } catch (e) {
                     console.error("Failed to parse Garmin data", e);
@@ -58,11 +72,26 @@ export default function RecentWorkouts() {
 
                     if (response.ok) {
                         const stravaData = await response.json();
-                        const mappedStrava = stravaData.map(a => ({
-                            ...a,
-                            source: 'Strava',
-                            max_watts: a.max_watts || 0
-                        }));
+                        const mappedStrava = stravaData.map(a => {
+                            // Normalize activity types
+                            let normalizedType = a.type;
+                            if (a.type === 'VirtualRide' || a.type === 'IndoorRide' || a.type === 'Ride') {
+                                normalizedType = 'Ride';
+                            } else if (a.type === 'VirtualRun' || a.type === 'Run') {
+                                normalizedType = 'Run';
+                            } else if (a.type === 'Swim') {
+                                normalizedType = 'Swim';
+                            } else if (a.type === 'WeightTraining') {
+                                normalizedType = 'Strength';
+                            }
+
+                            return {
+                                ...a,
+                                type: normalizedType,
+                                source: 'Strava',
+                                max_watts: a.max_watts || 0
+                            };
+                        });
                         allActivities = [...allActivities, ...mappedStrava];
                     } else if (response.status === 401) {
                         console.warn("Strava Token Invalid/Expired. Clearing.");
@@ -187,27 +216,27 @@ export default function RecentWorkouts() {
                     </h2>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="bg-black/40 p-4 rounded-xl">
-                            <div className="text-xs text-muted mb-1">Avg RHR</div>
+                            <div className="text-xs text-muted mb-1">7-Day Avg RHR</div>
                             <div className="text-2xl font-bold text-white">
                                 {stats.rhr || '--'}
                                 <span className="text-xs text-muted ml-1">bpm</span>
                             </div>
                         </div>
                         <div className="bg-black/40 p-4 rounded-xl">
-                            <div className="text-xs text-muted mb-1">Avg HRV</div>
+                            <div className="text-xs text-muted mb-1">7-Day Avg HRV</div>
                             <div className="text-2xl font-bold text-white">
                                 {stats.hrv || '--'}
                                 <span className="text-xs text-muted ml-1">ms</span>
                             </div>
                         </div>
                         <div className="bg-black/40 p-4 rounded-xl">
-                            <div className="text-xs text-muted mb-1">Sleep Score</div>
+                            <div className="text-xs text-muted mb-1">7-Day Avg Sleep Score</div>
                             <div className="text-2xl font-bold text-white">
                                 {stats.sleepScore || '--'}
                             </div>
                         </div>
                         <div className="bg-black/40 p-4 rounded-xl">
-                            <div className="text-xs text-muted mb-1">Sleep</div>
+                            <div className="text-xs text-muted mb-1">7-Day Avg Sleep</div>
                             <div className="text-2xl font-bold text-white">
                                 {stats.sleepSeconds ? `${Math.floor(stats.sleepSeconds / 3600)}h ${Math.floor((stats.sleepSeconds % 3600) / 60)}m` : '--'}
                             </div>
@@ -243,72 +272,6 @@ export default function RecentWorkouts() {
                         <div className="text-xs text-muted">km/session</div>
                     </div>
                 </div>
-            </div>
-
-            {/* Activity List Header */}
-            <header className="mb-8">
-                <h1 className="text-3xl font-black italic tracking-tighter text-white">RECENT MISSIONS</h1>
-                <p className="text-muted mt-1 text-sm font-mono">LAST 7 DAYS ACTIVITY LOG</p>
-            </header>
-
-            <div className="space-y-4">
-                {activities.length === 0 && (
-                    <div className="text-center text-muted py-10">No activities found in the last 7 days.</div>
-                )}
-
-                {activities.map((activity) => (
-                    <div key={activity.id} className="bg-surface border border-white/5 hover:border-primary/50 transition-colors p-5 rounded-2xl group relative overflow-hidden">
-
-                        <div className="flex items-center justify-between relative z-10">
-                            <div className="flex items-center gap-4">
-                                {/* Type Icon */}
-                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center relative
-                                    ${activity.type === 'Run' ? 'bg-primary/20 text-primary' :
-                                        activity.type === 'Ride' ? 'bg-secondary/20 text-secondary' :
-                                            activity.type === 'Swim' ? 'bg-accent/20 text-accent' : 'bg-white/10 text-white'}
-                                `}>
-                                    <Activity className="w-6 h-6" />
-                                    {/* Source Badge */}
-                                    <div className={`absolute -top-2 -left-2 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold border border-black ${activity.source === 'Garmin' ? 'bg-blue-500 text-white' : 'bg-[#FC4C02] text-white'}`}>
-                                        {activity.source === 'Garmin' ? 'G' : 'S'}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <h3 className="font-bold text-white text-lg">{activity.name}</h3>
-                                        {activity.suffer_score > 50 && (
-                                            <span className="text-[10px] bg-red-500/20 text-red-500 px-2 py-0.5 rounded uppercase font-bold tracking-wider">
-                                                Hard
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-4 text-sm text-muted">
-                                        <span className="flex items-center gap-1">
-                                            <Calendar className="w-3 h-3" /> {formatDate(activity.start_date)}
-                                        </span>
-                                        <span className="flex items-center gap-1">
-                                            <Clock className="w-3 h-3" /> {formatTime(activity.moving_time)}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="text-right">
-                                <div className="text-2xl font-black text-white italic tracking-tight">
-                                    {(activity.distance / 1000).toFixed(2)} <span className="text-sm font-sans text-muted font-normal not-italic">km</span>
-                                </div>
-                                <div className="text-xs text-muted flex items-center justify-end gap-1">
-                                    <TrendingUp className="w-3 h-3" />
-                                    {activity.total_elevation_gain}m gain
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Background Decoration */}
-                        <div className="absolute top-0 right-0 w-32 h-full bg-gradient-to-l from-white/5 to-transparent skew-x-12 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                ))}
             </div>
         </div>
     );

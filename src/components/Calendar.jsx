@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { API_BASE_URL } from '../config';
-import { X, Calendar as CalendarIcon, Clock, TrendingUp, Zap, Heart, MapPin, Play } from 'lucide-react';
+import { X, Calendar as CalendarIcon, Clock, TrendingUp, Zap, Heart, MapPin, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 
-// Helper to get week start date
+// Helper to get week start date (Sunday)
 const getWeekStart = (d) => {
     const date = new Date(d);
     const day = date.getDay();
-    const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+    const diff = date.getDate() - day; // Sunday is 0, so subtract day to get to Sunday
     return new Date(date.setDate(diff));
 };
 
@@ -207,12 +207,69 @@ export default function Calendar() {
     const { activities } = useApp();
     const [selectedActivity, setSelectedActivity] = useState(null);
     const [generating, setGenerating] = useState(false);
+
+    // State for navigation
+    const [currentDate, setCurrentDate] = useState(new Date());
+
     const [weeklyPlan, setWeeklyPlan] = useState(() => {
         const saved = localStorage.getItem('weekly_plan');
         return saved ? JSON.parse(saved) : [];
     });
 
-    // Generate Weekly Plan via AI
+    // Helper: generating the grid for the current month view
+    // Start from the first day of the month -> find the Monday before it (or it)
+    // End at the last day -> find Sunday after it
+    const getCalendarDays = (date) => {
+        const year = date.getFullYear();
+        const month = date.getMonth();
+
+        // First day of the month
+        const firstDay = new Date(year, month, 1);
+        // Last day of the month
+        const lastDay = new Date(year, month + 1, 0);
+
+        // Start from the Sunday of the first week
+        // day 0 = Sunday, 1 = Mon ...
+        const startDayOfWeek = firstDay.getDay();
+        const diffStart = -startDayOfWeek; // Go back to Sunday
+
+        const startDate = new Date(firstDay);
+        startDate.setDate(startDate.getDate() + diffStart);
+
+        // End at the Sunday of the last week
+        const endDayOfWeek = lastDay.getDay();
+        const diffEnd = endDayOfWeek === 0 ? 0 : 7 - endDayOfWeek; // if Sun(0), add 0.
+
+        const endDate = new Date(lastDay);
+        endDate.setDate(endDate.getDate() + diffEnd);
+
+        const days = [];
+        let d = new Date(startDate);
+        while (d <= endDate) {
+            days.push(new Date(d));
+            d.setDate(d.getDate() + 1);
+        }
+        return days;
+    };
+
+    const days = getCalendarDays(currentDate);
+
+    // Helpers for navigation
+    const nextMonth = () => {
+        const next = new Date(currentDate);
+        next.setMonth(next.getMonth() + 1);
+        setCurrentDate(next);
+    };
+
+    const prevMonth = () => {
+        const prev = new Date(currentDate);
+        prev.setMonth(prev.getMonth() - 1);
+        setCurrentDate(prev);
+    };
+
+    const goToToday = () => setCurrentDate(new Date());
+
+    // Generate Weekly Plan via AI (Same logic)
     const generatePlan = async () => {
         setGenerating(true);
         try {
@@ -259,7 +316,6 @@ Make the workouts progressive and appropriate for 70.3 triathlon training.`,
 
     // Group activities by date
     const activitiesByDate = activities.reduce((acc, act) => {
-        // Fix for Safari/Android WebView which dislikes "YYYY-MM-DD HH:MM:SS"
         const safeDateStr = act.start_date.replace(' ', 'T');
         const dateKey = new Date(safeDateStr).toDateString();
         if (!acc[dateKey]) acc[dateKey] = [];
@@ -268,20 +324,36 @@ Make the workouts progressive and appropriate for 70.3 triathlon training.`,
     }, {});
 
     const today = new Date();
-    const weekStart = getWeekStart(today);
-
-    const days = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(weekStart);
-        d.setDate(d.getDate() + i);
-        return d;
-    });
+    const isCurrentWeek = (d) => {
+        const now = new Date();
+        const start = getWeekStart(now);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+        return d >= start && d <= end;
+    };
 
     return (
-        <div className="max-w-7xl mx-auto pb-8 h-full flex flex-col relative">
-            <header className="mb-8 flex justify-between items-end">
+        <div className="max-w-7xl mx-auto pb-8 h-full flex flex-col relative px-4 md:px-0">
+            {/* Header */}
+            <header className="mb-6 flex flex-col md:flex-row justify-between items-end gap-4">
                 <div>
                     <h1 className="text-3xl font-black italic tracking-tighter text-white">TRAINING LOG</h1>
-                    <p className="text-muted text-sm mt-1">THIS WEEK'S SNAPSHOT</p>
+                    <div className="flex items-center gap-4 mt-2">
+                        <button onClick={prevMonth} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                            <ChevronLeft className="w-5 h-5" />
+                            <span className="sr-only">Prev</span>
+                        </button>
+                        <h2 className="text-xl font-bold text-primary uppercase tracking-widest min-w-[200px] text-center">
+                            {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                        </h2>
+                        <button onClick={nextMonth} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                            <ChevronRight className="w-5 h-5" />
+                            <span className="sr-only">Next</span>
+                        </button>
+                        <button onClick={goToToday} className="text-xs font-bold text-muted hover:text-white transition-colors uppercase ml-2">
+                            Today
+                        </button>
+                    </div>
                 </div>
                 <button
                     onClick={generatePlan}
@@ -293,80 +365,141 @@ Make the workouts progressive and appropriate for 70.3 triathlon training.`,
                 </button>
             </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
+            {/* Monthly Totals */}
+            <div className="mb-6 bg-surface border border-white/5 rounded-2xl p-4">
+                <h3 className="text-xs font-bold text-muted uppercase tracking-widest mb-3">Monthly Totals</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {(() => {
+                        const monthActivities = activities.filter(a => {
+                            const actDate = new Date(a.start_date.replace(' ', 'T'));
+                            return actDate.getMonth() === currentDate.getMonth() &&
+                                actDate.getFullYear() === currentDate.getFullYear();
+                        });
+
+                        const totalDistance = monthActivities.reduce((sum, a) => sum + (a.distance || 0), 0);
+                        const totalTime = monthActivities.reduce((sum, a) => sum + (a.moving_time || 0), 0);
+                        const swimCount = monthActivities.filter(a => a.type === 'Swim').length;
+                        const bikeCount = monthActivities.filter(a => a.type === 'Ride').length;
+                        const runCount = monthActivities.filter(a => a.type === 'Run').length;
+
+                        const hours = Math.floor(totalTime / 3600);
+                        const mins = Math.floor((totalTime % 3600) / 60);
+
+                        return (
+                            <>
+                                <div className="bg-black/40 p-3 rounded-xl">
+                                    <div className="text-xs text-muted mb-1">Total Distance</div>
+                                    <div className="text-2xl font-bold text-white">
+                                        {(totalDistance / 1000).toFixed(1)}
+                                        <span className="text-sm text-muted ml-1">km</span>
+                                    </div>
+                                </div>
+                                <div className="bg-black/40 p-3 rounded-xl">
+                                    <div className="text-xs text-muted mb-1">Total Time</div>
+                                    <div className="text-2xl font-bold text-white">
+                                        {hours}h {mins}m
+                                    </div>
+                                </div>
+                                <div className="bg-black/40 p-3 rounded-xl">
+                                    <div className="text-xs text-muted mb-1">Workouts</div>
+                                    <div className="text-sm font-bold text-white space-y-0.5">
+                                        {swimCount > 0 && <div>🏊 {swimCount} Swim{swimCount > 1 ? 's' : ''}</div>}
+                                        {bikeCount > 0 && <div>🚴 {bikeCount} Ride{bikeCount > 1 ? 's' : ''}</div>}
+                                        {runCount > 0 && <div>🏃 {runCount} Run{runCount > 1 ? 's' : ''}</div>}
+                                        {(() => {
+                                            const strengthCount = monthActivities.filter(a => a.type === 'WeightTraining' || a.type === 'Strength').length;
+                                            return strengthCount > 0 && <div>💪 {strengthCount} Strength</div>;
+                                        })()}
+                                        {monthActivities.length === 0 && <div className="text-gray-500">No workouts</div>}
+                                    </div>
+                                </div>
+                                <div className="bg-black/40 p-3 rounded-xl">
+                                    <div className="text-xs text-muted mb-1">Total Sessions</div>
+                                    <div className="text-2xl font-bold text-white">
+                                        {monthActivities.length}
+                                    </div>
+                                </div>
+                            </>
+                        );
+                    })()}
+                </div>
+            </div>
+
+            {/* Weekday Headers */}
+            <div className="grid grid-cols-7 gap-4 mb-2">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                    <div key={day} className="text-center text-xs font-bold text-muted uppercase">
+                        {day}
+                    </div>
+                ))}
+            </div>
+
+            {/* Calendar Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-7 gap-2 md:gap-4 auto-rows-fr">
                 {days.map((day, idx) => {
                     const dateKey = day.toDateString();
                     const dayName = day.toLocaleDateString('en-US', { weekday: 'short' });
+                    const isToday = day.toDateString() === today.toDateString();
+                    const isCurrentMonth = day.getMonth() === currentDate.getMonth();
 
                     const actuals = activitiesByDate[dateKey] || [];
-                    const suggested = weeklyPlan.find(w => w.day === dayName);
+
+                    // Only show suggested if it's the current week (to allow matching AI plan to dates)
+                    const showSuggested = isCurrentWeek(day);
+                    const suggested = showSuggested ? weeklyPlan.find(w => w.day === dayName) : null;
 
                     return (
-                        <div key={idx} className="bg-surface border border-white/5 rounded-2xl p-4 min-h-[200px] flex flex-col relative group">
-                            <span className="text-xs font-bold text-muted uppercase mb-2">
-                                {day.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' })}
-                            </span>
+                        <div
+                            key={idx}
+                            className={`
+                                relative border rounded-xl p-2 min-h-[120px] flex flex-col group transition-all
+                                ${isCurrentMonth ? 'bg-surface border-white/5' : 'bg-surface/30 border-transparent opacity-50'}
+                                ${isToday ? 'ring-1 ring-primary/50 bg-primary/5' : ''}
+                            `}
+                        >
+                            <div className="flex justify-between items-start mb-2">
+                                <span className={`text-xs font-bold ${isToday ? 'text-primary' : 'text-muted'}`}>
+                                    {day.getDate()}
+                                </span>
+                            </div>
 
-                            <div className="space-y-3">
+                            <div className="space-y-1.5 overflow-y-auto max-h-[150px] custom-scrollbar">
                                 {/* Actual Workouts */}
                                 {actuals.map((act, i) => (
                                     <div
                                         key={`act-${i}`}
-                                        className="bg-white/5 p-2 rounded-lg border-l-2 border-primary cursor-pointer hover:bg-white/10 transition-colors"
-                                        onClick={() => setSelectedActivity(act)}
+                                        className="bg-white/5 p-1.5 rounded border-l-2 border-primary cursor-pointer hover:bg-white/10 transition-colors"
+                                        onClick={(e) => { e.stopPropagation(); setSelectedActivity(act); }}
                                     >
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[10px] uppercase font-bold text-primary">Actual</span>
-                                        </div>
-                                        <div className="text-xs font-bold text-white truncate">{act.name}</div>
-                                        <div className="flex justify-between mt-1 text-[10px] text-gray-400">
-                                            <span>{act.type}</span>
-                                            <span>{Math.round(act.moving_time / 60)}m</span>
-                                        </div>
+                                        <div className="text-[10px] font-bold text-white truncate">{act.name}</div>
                                     </div>
                                 ))}
 
-                                {/* Suggested Workout */}
-                                {suggested && (
+                                {/* Suggested Workout (Only for current week) */}
+                                {suggested && suggested.title && (
                                     <div
-                                        className="p-2 rounded-lg border border-dashed border-white/20 bg-white/5 opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
-                                        onClick={() => setSelectedActivity({
-                                            name: suggested.title,
-                                            type: suggested.type,
-                                            description: suggested.description || 'No workout breakdown available yet.',
-                                            duration: suggested.duration,
-                                            source: 'AI Suggested',
-                                            isSuggested: true
-                                        })}
+                                        className="p-1.5 rounded border border-dashed border-white/20 bg-white/5 opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedActivity({
+                                                name: suggested.title,
+                                                type: suggested.type,
+                                                description: suggested.description || 'No workout breakdown available yet.',
+                                                duration: suggested.duration,
+                                                source: 'AI Suggested',
+                                                isSuggested: true
+                                            });
+                                        }}
                                     >
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[10px] uppercase font-bold text-accent">Suggested</span>
-                                        </div>
-                                        <div className="text-xs font-bold text-gray-200 truncate">{suggested.title}</div>
-                                        <div className="flex justify-between mt-1 text-[10px] text-gray-500">
-                                            <span>{suggested.type}</span>
-                                            <span>{suggested.duration}</span>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {!suggested && actuals.length === 0 && day > today && (
-                                    <div className="text-xs text-center p-2 text-gray-600 border border-dashed border-white/5 rounded-lg">
-                                        Rest Day
+                                        <div className="text-[10px] font-bold text-gray-300 truncate">{suggested.title}</div>
+                                        <div className="text-[9px] text-accent mt-0.5">Suggested</div>
                                     </div>
                                 )}
                             </div>
-
-                            {/* Add Button for Manual/AI */}
-                            <button className="absolute bottom-2 right-2 p-1.5 bg-primary/10 hover:bg-primary/20 rounded-lg text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Play className="w-3 h-3" />
-                            </button>
                         </div>
                     );
                 })}
             </div>
-
-            {/* Workout Detail Modal */}
             {selectedActivity && (
                 <WorkoutDetailModal
                     activity={selectedActivity}

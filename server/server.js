@@ -75,7 +75,7 @@ app.get('/api/activities', async (req, res) => {
     }
 
     try {
-        const response = await axios.get('https://www.strava.com/api/v3/athlete/activities?per_page=10', {
+        const response = await axios.get('https://www.strava.com/api/v3/athlete/activities?per_page=200', {
             headers: { 'Authorization': token }
         });
         res.json(response.data);
@@ -184,7 +184,7 @@ app.get('/api/garmin/activities', async (req, res) => {
 
     try {
         const GC = await getGarminClient(email, password);
-        const activities = await GC.getActivities(0, 10);
+        const activities = await GC.getActivities(0, 200);
         res.json(activities);
     } catch (error) {
         console.error('Garmin API Error:', error.message);
@@ -195,8 +195,66 @@ app.get('/api/garmin/activities', async (req, res) => {
     }
 });
 
-// 4.6 Garmin Wellness (HR, Sleep, HRV)
+// 4.6 Garmin Wellness (HR, Sleep, HRV) - 7-Day Averages
 app.get('/api/garmin/stats', async (req, res) => {
+    const email = req.headers['x-garmin-email'];
+    const password = req.headers['x-garmin-password'];
+
+    try {
+        const GC = await getGarminClient(email, password);
+
+        console.log(`Fetching 7-day average stats for ${email}...`);
+
+        // Fetch last 7 days of sleep data
+        const sleepDataArray = [];
+        for (let i = 0; i < 7; i++) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+
+            try {
+                const sleepData = await GC.getSleepData(date);
+                if (sleepData && sleepData.dailySleepDTO) {
+                    sleepDataArray.push({
+                        rhr: sleepData.restingHeartRate,
+                        hrv: sleepData.avgOvernightHrv,
+                        sleepScore: sleepData.dailySleepDTO.sleepScores?.overall?.value,
+                        sleepSeconds: sleepData.dailySleepDTO.sleepTimeSeconds
+                    });
+                }
+            } catch (e) {
+                console.log(`No sleep data for ${date.toLocaleDateString()}`);
+            }
+        }
+
+        // Calculate averages
+        const validData = sleepDataArray.filter(d => d.rhr || d.hrv || d.sleepScore || d.sleepSeconds);
+
+        if (validData.length === 0) {
+            return res.json({ rhr: null, sleepSeconds: null, sleepScore: null, hrv: null });
+        }
+
+        const avgRhr = validData.filter(d => d.rhr).reduce((sum, d) => sum + d.rhr, 0) / validData.filter(d => d.rhr).length;
+        const avgHrv = validData.filter(d => d.hrv).reduce((sum, d) => sum + d.hrv, 0) / validData.filter(d => d.hrv).length;
+        const avgSleepScore = validData.filter(d => d.sleepScore).reduce((sum, d) => sum + d.sleepScore, 0) / validData.filter(d => d.sleepScore).length;
+        const avgSleepSeconds = validData.filter(d => d.sleepSeconds).reduce((sum, d) => sum + d.sleepSeconds, 0) / validData.filter(d => d.sleepSeconds).length;
+
+        console.log(`7-Day Averages calculated from ${validData.length} days of data`);
+
+        res.json({
+            rhr: Math.round(avgRhr) || null,
+            sleepSeconds: Math.round(avgSleepSeconds) || null,
+            sleepScore: Math.round(avgSleepScore) || null,
+            hrv: Math.round(avgHrv) || null
+        });
+
+    } catch (error) {
+        console.error('Garmin Stats Error:', error.message);
+        res.status(500).json({ error: 'Failed to fetch Garmin stats', details: error.message });
+    }
+});
+
+// 4.7 Garmin Today's Stats (for Dashboard)
+app.get('/api/garmin/stats/today', async (req, res) => {
     const email = req.headers['x-garmin-email'];
     const password = req.headers['x-garmin-password'];
 
@@ -207,7 +265,7 @@ app.get('/api/garmin/stats', async (req, res) => {
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);
 
-        console.log(`Fetching stats for ${email} (Primary: ${today.toLocaleDateString()})...`);
+        console.log(`Fetching today's stats for ${email}...`);
 
         // Helper to extract stats from a sleep object
         const extractStats = (data) => {
@@ -225,7 +283,6 @@ app.get('/api/garmin/stats', async (req, res) => {
         try {
             sleepData = await GC.getSleepData(today);
         } catch (e) {
-            // Often fails if no sync yet, ignore
             console.log("No sleep data for today yet.");
         }
 
@@ -241,8 +298,6 @@ app.get('/api/garmin/stats', async (req, res) => {
             } catch (e) { console.warn("Yesterday's Sleep Fetch failed"); }
         }
 
-        console.log("Final Stats:", stats);
-
         res.json({
             rhr: stats?.rhr || null,
             sleepSeconds: stats?.sleepSeconds || null,
@@ -251,8 +306,8 @@ app.get('/api/garmin/stats', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Garmin Stats Error:', error.message);
-        res.status(500).json({ error: 'Failed to fetch Garmin stats', details: error.message });
+        console.error('Garmin Today Stats Error:', error.message);
+        res.status(500).json({ error: 'Failed to fetch today stats', details: error.message });
     }
 });
 

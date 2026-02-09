@@ -185,6 +185,21 @@ export default function Dashboard() {
                         <span className="text-xs font-bold text-blue-500">Sync Garmin</span>
                     </button>
                 </div>
+
+                {/* Clear Cache Button */}
+                <button
+                    onClick={() => {
+                        // Clear cached activity data
+                        localStorage.removeItem('garmin_activities');
+                        localStorage.removeItem('tri-trainer-activities');
+                        // Reload page to trigger fresh fetch
+                        window.location.reload();
+                    }}
+                    className="mt-4 w-full bg-white/5 hover:bg-white/10 border border-white/10 p-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+                >
+                    <RefreshCw className="w-4 h-4 text-white" />
+                    <span className="text-xs font-bold text-white">Clear Cache & Refresh Data</span>
+                </button>
             </section>
 
             {/* Modals */}
@@ -193,15 +208,31 @@ export default function Dashboard() {
                 onClose={() => setShowGarminModal(false)}
                 onSyncComplete={(newActs) => {
                     // MERGE to AppContext so Volume works
-                    const acts = newActs.map(a => ({
-                        id: String(a.activityId),
-                        name: a.activityName,
-                        type: (a.activityType.typeKey || 'workout').replace('running', 'Run').replace('cycling', 'Ride'),
-                        start_date: a.startTimeLocal,
-                        moving_time: a.duration,
-                        distance: a.distance,
-                        source: 'garmin'
-                    }));
+                    const acts = newActs.map(a => {
+                        // Normalize activity type
+                        let type = 'Other';
+                        const typeKey = a.activityType.typeKey || '';
+
+                        if (typeKey.includes('running')) {
+                            type = 'Run';
+                        } else if (typeKey.includes('cycling') || typeKey.includes('virtual_ride') || typeKey.includes('indoor_cycling')) {
+                            type = 'Ride';
+                        } else if (typeKey.includes('swimming')) {
+                            type = 'Swim';
+                        } else if (typeKey.includes('strength') || typeKey.includes('training')) {
+                            type = 'Strength';
+                        }
+
+                        return {
+                            id: String(a.activityId),
+                            name: a.activityName,
+                            type: type,
+                            start_date: a.startTimeLocal,
+                            moving_time: a.duration,
+                            distance: a.distance,
+                            source: 'garmin'
+                        };
+                    });
 
                     setActivities(prev => {
                         const existingIds = new Set(prev.map(p => p.id));

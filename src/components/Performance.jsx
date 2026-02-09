@@ -1,7 +1,6 @@
 import React from 'react';
-import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
 import { API_BASE_URL } from '../config';
-import { TrendingUp, Target, Zap, Trophy, ArrowUp, ArrowDown } from 'lucide-react';
+import { TrendingUp, Target, Zap, Trophy, ArrowUp, ArrowDown, Activity } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 /* Mock Data for Power Curve */
@@ -22,29 +21,24 @@ const gapData = [
     { discipline: 'Run (21.1k)', current: '4:50/km', top10: '4:25/km', gap: '-25s', focus: 'Cadence (170spm+)', status: 'behind' },
 ];
 
-const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-        return (
-            <div className="bg-surface border border-white/10 p-3 rounded-xl shadow-xl backdrop-blur-md">
-                <p className="text-sm font-bold text-text mb-1">{label}</p>
-                <div className="space-y-1">
-                    <p className="text-sm font-medium text-secondary">
-                        Power: {payload[0].value}W
-                    </p>
-                </div>
-            </div>
-        );
-    }
-    return null;
-};
+
 
 export default function Performance() {
     const { activities } = useApp();
     const [loading, setLoading] = React.useState(false);
     const [prediction, setPrediction] = React.useState(() => {
-        const saved = localStorage.getItem('ai_prediction');
-        return saved ? JSON.parse(saved) : null;
+        try {
+            const saved = localStorage.getItem('ai_prediction');
+            return saved ? JSON.parse(saved) : null;
+        } catch (e) {
+            console.error("Failed to parse prediction", e);
+            return null;
+        }
     });
+
+    if (!activities) {
+        return <div className="p-8 text-center text-gray-500">Loading activities or context error...</div>;
+    }
 
     const generatePrediction = async () => {
         setLoading(true);
@@ -54,7 +48,7 @@ export default function Performance() {
                 profile: JSON.parse(localStorage.getItem('user_profile') || '{}')
             };
 
-            const response = await fetch(`${API_BASE_URL} /api/chat`, {
+            const response = await fetch(`${API_BASE_URL}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
