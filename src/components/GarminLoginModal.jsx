@@ -37,18 +37,31 @@ export default function GarminLoginModal({ isOpen, onClose, onSyncComplete }) {
             // Save acts to local storage (or merge in parent)
             localStorage.setItem('garmin_activities', JSON.stringify(acts));
 
-            // 2. Sync Stats
+            // 2. Sync Stats (Today, 7-Day Average, and Thresholds)
             setStatus('syncing');
-            const resStats = await fetch(`${API_BASE_URL}/api/garmin/stats/today`, {
-                headers: {
-                    'x-garmin-email': email,
-                    'x-garmin-password': password
-                }
-            });
+            const [resToday, res7d, resThresholds] = await Promise.all([
+                fetch(`${API_BASE_URL}/api/garmin/stats/today`, {
+                    headers: { 'x-garmin-email': email, 'x-garmin-password': password }
+                }),
+                fetch(`${API_BASE_URL}/api/garmin/stats`, {
+                    headers: { 'x-garmin-email': email, 'x-garmin-password': password }
+                }),
+                fetch(`${API_BASE_URL}/api/garmin/thresholds`, {
+                    headers: { 'x-garmin-email': email, 'x-garmin-password': password }
+                })
+            ]);
 
-            if (resStats.ok) {
-                const stats = await resStats.json();
-                localStorage.setItem('garmin_stats', JSON.stringify(stats));
+            if (resToday.ok) {
+                const statsToday = await resToday.json();
+                localStorage.setItem('garmin_stats_today', JSON.stringify(statsToday));
+            }
+            if (res7d.ok) {
+                const stats7d = await res7d.json();
+                localStorage.setItem('garmin_stats_7d', JSON.stringify(stats7d));
+            }
+            if (resThresholds.ok) {
+                const thresholds = await resThresholds.json();
+                localStorage.setItem('garmin_thresholds', JSON.stringify(thresholds));
             }
 
             // Success

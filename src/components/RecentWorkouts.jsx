@@ -12,7 +12,7 @@ export default function RecentWorkouts() {
     useEffect(() => {
         // Load Garmin stats
         try {
-            const garminStats = localStorage.getItem('garmin_stats');
+            const garminStats = localStorage.getItem('garmin_stats_7d');
             if (garminStats) setStats(JSON.parse(garminStats));
         } catch (e) {
             console.error(e);

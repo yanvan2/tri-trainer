@@ -311,6 +311,65 @@ app.get('/api/garmin/stats/today', async (req, res) => {
     }
 });
 
+// 4.8 Garmin Thresholds (FTP, Lactate Threshold)
+app.get('/api/garmin/thresholds', async (req, res) => {
+    const email = req.headers['x-garmin-email'];
+    const password = req.headers['x-garmin-password'];
+
+    try {
+        const GC = await getGarminClient(email, password);
+        console.log(`Fetching thresholds for ${email}...`);
+
+        const [settings, profile] = await Promise.all([
+            GC.getUserSettings(),
+            GC.getUserProfile()
+        ]);
+
+        const userData = settings.userData;
+
+        // Try to find FTP in multiple places
+        let ftp = userData?.functionalThresholdPower || userData?.maxFtp || profile?.cyclingMaxAvgPower || null;
+
+        // NEW: Try Biometric Power to Weight endpoint (Modern Garmin preferred)
+        try {
+            const today = new Date().toISOString().split('T')[0];
+            const apiBase = "https://connectapi.garmin.com";
+            const p2w = await GC.get(`${apiBase}/biometric-service/biometric/powerToWeight/latest/${today}`);
+            if (Array.isArray(p2w)) {
+                const cyclingStats = p2w.find(s => s.sport === 'CYCLING');
+                if (cyclingStats && cyclingStats.functionalThresholdPower) {
+                    ftp = cyclingStats.functionalThresholdPower;
+                }
+            }
+        } catch (e) {
+            console.warn("Could not fetch biometric FTP:", e.message);
+        }
+
+        // If still null, try newest ride fallback
+        if (!ftp || ftp === 0) {
+            try {
+                const activities = await GC.getActivities(0, 5);
+                const lastRide = activities.find(a => (a.activityType.typeKey || '').includes('cycling') && a.maxFtp);
+                if (lastRide) ftp = lastRide.maxFtp;
+            } catch (e) {
+                console.warn("Could not fetch activities for FTP fallback");
+            }
+        }
+
+        res.json({
+            cyclingFtp: ftp || null,
+            runningLtPace: userData?.lactateThresholdSpeed || null,
+            runningLtHeartRate: userData?.lactateThresholdHeartRate || null,
+            vo2MaxRunning: userData?.vo2MaxRunning || null,
+            vo2MaxCycling: userData?.vo2MaxCycling || null
+        });
+
+    } catch (error) {
+        console.error('Garmin Thresholds Error:', error.message);
+        res.status(500).json({ error: 'Failed to fetch thresholds', details: error.message });
+    }
+});
+
 // 5. Test Endpoint
 app.get('/api/health', (req, res) => {
     res.json({ status: 'Server is running', service: 'Tri-Trainer Backend' });

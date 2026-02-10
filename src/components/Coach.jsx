@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { API_BASE_URL } from '../config';
-import { MessageSquare, Send, Zap, User, Bot, Sparkles, Activity } from 'lucide-react';
+import { MessageSquare, Send, Zap, User, Bot, Sparkles, Activity, Calendar, CheckCircle } from 'lucide-react';
 
 export default function Coach() {
     const { activities, goals, goalConfig } = useApp();

@@ -93,6 +93,32 @@ export default function Performance() {
         .filter(a => a.type === 'Ride' && a.max_watts > 0)
         .reduce((max, a) => Math.max(max, a.max_watts), 0);
 
+    // Get Garmin Thresholds
+    const getThresholds = () => {
+        try {
+            const saved = localStorage.getItem('garmin_thresholds');
+            return saved ? JSON.parse(saved) : null;
+        } catch { return null; }
+    };
+
+    const thresholds = getThresholds();
+
+    const formatPace = (val) => {
+        if (!val || isNaN(val)) return '--:--';
+        // Garmin LT Speed is often (100 / (sec/km)) in these settings responses
+        // Based on analysis: 100 / (val * 60) gives min/km
+        try {
+            const paceMin = 100 / (val * 60);
+            if (paceMin > 60 || paceMin < 2) return '--:--'; // Safety check
+
+            const mins = Math.floor(paceMin);
+            const secs = Math.round((paceMin - mins) * 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        } catch {
+            return '--:--';
+        }
+    };
+
     return (
         <div className="max-w-6xl mx-auto space-y-8 pb-10">
             <header className="flex justify-between items-end">
@@ -101,6 +127,34 @@ export default function Performance() {
                     <p className="text-muted mt-1 font-mono text-sm">PHYSIOLOGICAL PROFILE // REAL DATA</p>
                 </div>
             </header>
+
+            {/* Thresholds Header Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="bg-surface border border-white/5 p-4 rounded-2xl">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">Cycling FTP</div>
+                    <div className="text-2xl font-black text-white italic">
+                        {thresholds?.cyclingFtp || '--'}<span className="text-xs text-muted ml-1 not-italic font-normal">W</span>
+                    </div>
+                </div>
+                <div className="bg-surface border border-white/5 p-4 rounded-2xl">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">Run Threshold Pace</div>
+                    <div className="text-2xl font-black text-white italic">
+                        {formatPace(thresholds?.runningLtPace)}<span className="text-xs text-muted ml-1 not-italic font-normal">/km</span>
+                    </div>
+                </div>
+                <div className="bg-surface border border-white/5 p-4 rounded-2xl">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">Run Threshold HR</div>
+                    <div className="text-2xl font-black text-white italic">
+                        {thresholds?.runningLtHeartRate || '--'}<span className="text-xs text-muted ml-1 not-italic font-normal">bpm</span>
+                    </div>
+                </div>
+                <div className="bg-surface border border-white/5 p-4 rounded-2xl">
+                    <div className="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">Run VO2 Max</div>
+                    <div className="text-2xl font-black text-primary italic">
+                        {thresholds?.vo2MaxRunning || '--'}
+                    </div>
+                </div>
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 

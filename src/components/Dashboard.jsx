@@ -26,7 +26,7 @@ export default function Dashboard() {
 
     useEffect(() => {
         try {
-            const stats = localStorage.getItem('garmin_stats');
+            const stats = localStorage.getItem('garmin_stats_today');
             if (stats) {
                 const parsed = JSON.parse(stats);
                 // Simple internal readiness calc:
@@ -268,7 +268,7 @@ export default function Dashboard() {
                         <div className="text-2xl font-bold text-white">
                             {(() => {
                                 try {
-                                    const s = JSON.parse(localStorage.getItem('garmin_stats'));
+                                    const s = JSON.parse(localStorage.getItem('garmin_stats_today'));
                                     return s?.rhr || '--';
                                 } catch { return '--'; }
                             })()}
@@ -283,7 +283,7 @@ export default function Dashboard() {
                         <div className="text-2xl font-bold text-white">
                             {(() => {
                                 try {
-                                    const s = JSON.parse(localStorage.getItem('garmin_stats'));
+                                    const s = JSON.parse(localStorage.getItem('garmin_stats_today'));
                                     if (s?.sleepSeconds) {
                                         const h = Math.floor(s.sleepSeconds / 3600);
                                         return `${h} h`;
@@ -295,7 +295,7 @@ export default function Dashboard() {
                         <div className="text-xs text-muted mt-1">
                             {(() => {
                                 try {
-                                    const s = JSON.parse(localStorage.getItem('garmin_stats'));
+                                    const s = JSON.parse(localStorage.getItem('garmin_stats_today'));
                                     return s?.sleepScore ? `Score: ${s.sleepScore} ` : 'No Score';
                                 } catch { return 'No Data'; }
                             })()}
